@@ -107,6 +107,7 @@ std::vector<Letter> letters;
 std::string password, progress;
 Texture2D alphabet[26], enemyArt, bullet, spiritBullet, deadArt, gameArt, overArt;
 Vector2 aim = {1, 0};
+bool mouseAim = false;
 float reload = 0;
 bool awakened = false;
 
@@ -1178,6 +1179,7 @@ void ResetQuest()
     spirits = {};
     currentFrame = 0;
     aim = {1, 0};
+    mouseAim = false;
     idleSeconds = reload = animTimer = rejection = sceneTime = 0;
     camera.target = cabin;
 }
@@ -1540,10 +1542,12 @@ float Lettering(const char *msg, float x, float y, float h, Color color, bool dr
                 if (c == ',' || c == 39)
                     DrawLineEx({x + .13f * h, y + h * (c == 44 ? .88f : 0.f)},
                                {x + .04f * h, y + h * (c == 44 ? 1.1f : .23f)}, 2, color);
+                if (c == '/')
+                    DrawLineEx({x + .04f*h, y + h}, {x + .4f*h, y}, .08f*h, color);
                 if (c == '_')
                     DrawLineEx({x, y + h}, {x + h * .54f, y + h}, 2, color);
             }
-            x += h * (c == ' ' ? .38f : c == '_' ? .66f : .24f);
+            x += h * (c == ' ' ? .38f : c == '_' ? .66f : c == '/' ? .46f : .24f);
         }
     }
     return x - start;
@@ -1922,17 +1926,25 @@ void DrawMenu()
     Veil(.48f);
     if (state == State::Help)
     {
-        DrawRectangleRounded({64, 75, 672, 450}, .12f, 16, panel);
-        const char *controls[] = {"WASD", "Up, Down, Left, Right", "E", "R", "Esc"};
-        const char *actions[] = {"Movement", "Aim", "Pickup", "Restart", "Pause"};
-        for (int i = 0; i < 5; ++i)
+        DrawRectangleRounded({36, 75, 728, 450}, .12f, 16, panel);
+        constexpr const char *bindings[][2] = {
+            {"WASD", "Movement"},
+            {"Mouse / Arrow keys", "Aim"},
+            {"Left click", "Shoot"},
+            {"Spacebar", "Shoot / Skip cutscene"},
+            {"E", "Pickup"},
+            {"R", "Restart"},
+            {"Esc", "Pause"}
+        };
+        float y = 123;
+        for (const auto &binding : bindings)
         {
-            float y = 144.f + 78 * i;
-            TextAt(controls[i], 247, y, 27, 300, goldInk);
-            DrawLineEx({417,y}, {464,y}, 3, goldInk);
-            DrawLineEx({452,y-9}, {465,y}, 3, goldInk);
-            DrawLineEx({452,y+9}, {465,y}, 3, goldInk);
-            TextAt(actions[i], 589, y, 27, 205, RAYWHITE);
+            TextAt(binding[0], 218, y, 25, 296, goldInk);
+            DrawLineEx({378, y}, {424, y}, 3, goldInk);
+            DrawLineEx({412, y - 9}, {425, y}, 3, goldInk);
+            DrawLineEx({412, y + 9}, {425, y}, 3, goldInk);
+            TextAt(binding[1], 586, y, 25, 296, RAYWHITE);
+            y += 59;
         }
         return;
     }
@@ -2205,6 +2217,16 @@ void GameLoop()
 {
     float dt = std::min(GetFrameTime(), 0.05f);
     bool wasScene = Cinematic();
+    bool mouseFire = IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+#ifdef __EMSCRIPTEN__
+    // A short click can begin and end between two animation frames.
+    const bool clicked = EM_ASM_INT({
+        const pressed = Module.shotPending;
+        Module.shotPending = false;
+        return pressed ? 1 : 0;
+    });
+    mouseFire = mouseFire || clicked;
+#endif
     if (wasScene)
         UpdateScene(dt);
     else if ((state == State::Dead || state == State::Playing || state == State::Pause) && IsKeyPressed(KEY_R))
@@ -2295,11 +2317,25 @@ void GameLoop()
             arrows.x--;
         if (IsKeyDown(KEY_RIGHT))
             arrows.x++;
-        // Keep the last nonzero aim when the arrow keys are released.
+        // The last aiming device stays active even as the camera follows Fafa.
         if (arrows.x || arrows.y)
+        {
+            mouseAim = false;
             aim = Vector2Normalize(arrows);
+        }
+        else if (Vector2LengthSqr(GetMouseDelta()) > 0)
+            mouseAim = true;
+        if (mouseFire)
+            mouseAim = true;
+        if (mouseAim)
+        {
+            Vector2 target = GetScreenToWorld2D(GetMousePosition(), camera);
+            Vector2 direction = Vector2Subtract(target, center);
+            if (Vector2LengthSqr(direction) > 1)
+                aim = Vector2Normalize(direction);
+        }
         reload -= dt;
-        if (IsKeyDown(KEY_SPACE) && reload <= 0 && Vector2Distance(feet, cabin) > safeRadius &&
+        if ((mouseFire || IsKeyDown(KEY_SPACE)) && reload <= 0 && Vector2Distance(feet, cabin) > safeRadius &&
             !BlockedShot(center, center) && (Night() || (stage != Stage::Brief && stage != Stage::Deliver)))
         {
             shots.push_back({center, Vector2Scale(aim, 560), false});

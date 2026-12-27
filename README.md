@@ -10,7 +10,7 @@ Each morning lasts 60 seconds. Collect water and firewood every day. Hunt three 
 
 The browser version is in `PasswordNotFound-itch.zip`. Extract it and run `python3 -m http.server 8000` inside the extracted folder, then open http://localhost:8000.
 
-Use WASD to move, arrow keys to aim, Space to shoot or skip dialogue, E to interact, Enter to advance dialogue and Esc to pause. Stand still for one second for a hint from the wind.
+Use WASD to move. Aim with the mouse and left-click to shoot, or use the arrow keys and Space. Hold either fire control to keep shooting. Press E to interact, Enter to advance dialogue, Space to skip a scene and Esc to pause. Stand still for one second for a hint from the wind.
 
 ## Build
 
