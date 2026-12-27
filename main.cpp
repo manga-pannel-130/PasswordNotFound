@@ -132,7 +132,7 @@ struct Supplies
     }
 } bag;
 Texture2D managerArt, officeArt, keysArt, creditsArt, vignette;
-constexpr Vector2 office = {1570, 2380}, manager = {1640, 2440};
+constexpr Vector2 office = {365, worldSize - 250}, manager = {office.x + 70, office.y + 60};
 bool DayRun()
 {
     return stage == Stage::Gather || stage == Stage::Return;
@@ -155,26 +155,39 @@ constexpr Line opening[] = {{false, "Remember how you", "always wanted to live",
                             {true, "Wow, really?", "How is that possible?"},
                             {false, "I know a guy", "who knows a guy", "who knows another guy!"},
                             {true, "Still, a cabin this", "nice at that price?", "There has to be a catch!"},
-                            {false, "Well, he did mention", "something about", "the forest."},
-                            {false, "Nothing important."},
+                            {false, "Well, the clearing", "needs a password", "to get in or out."},
+                            {true, "Please tell me", "you have it."},
+                            {false, "The seller gave me", "the letters.", "Forestcabin."},
+                            {true, "What else did", "he tell you?"},
+                            {false, "Just some stories", "about the woods."},
                             {true, "Those lights...", "They're moving."},
                             {false, "Oh.", "He wasn't joking."},
                             {true, "WHO WASN'T", "JOKING?!"},
                             {false, "Quick, Fifi!", "Get inside!"},
                             {false, "Look! They won't", "come near the clearing."},
                             {false, "As long as we stay", "inside the ring,", "we're safe."},
-                            {true, "But what about", "the letters for", "the password?"},
-                            {false, "Don't worry, love.", "We'll take care of", "that tomorrow."},
+                            {true, "How long does that", "password last?"},
+                            {false, "Through tomorrow.", "Then it changes", "every morning."},
+                            {true, "Where do we get", "the next one?"},
+                            {false, "The letters show up", "in the woods at night."},
+                            {true, "With those things", "out there?"},
+                            {false, "I'll figure it out", "tomorrow, love."},
                             {false, "Look, honey!", "The monsters are gone!"},
                             {true, "Really?"},
                             {false, "Yeah! I think", "they only come out", "at night."},
                             {true, "Oh, what a relief!"},
                             {false, "We can get everything", "we need while", "the sun's up!"},
                             {true, "Thank God!"}};
+constexpr const char *greetings[totalDays][2] = {
+    {"Fafa, could you", "grab the bucket?"},
+    {"Morning,", "sleepyhead!"},
+    {"You know", "the drill."},
+    {"Honey...", "Got a minute?"},
+    {"Last morning", "here, love."}};
 const std::vector<Line> mornings[totalDays] = {
-    {{true, "Then go get water!"},
-     {false, "Anything for you,", "honey!"},
-     {true, "And three ducks,", "three deer and wood", "for the fire."},
+    {{false, "Need some water?"},
+     {true, "Please. And while", "you're out..."},
+     {true, "Could you get three", "ducks, three deer", "and some firewood?"},
      {false, "All in one trip?"},
      {true, "Unless you fancy", "walking back and", "forth all day."}},
     {{false, "What do we need", "today, honey?"},
@@ -185,14 +198,13 @@ const std::vector<Line> mornings[totalDays] = {
      {true, "Yep!"},
      {false, "We should've kept", "the apartment."},
      {true, "Oh, NOW you", "think so?"}},
-    {{true, "Honey..."},
-     {false, "I know, I know.", "I'm going."},
+    {{false, "I know, I know.", "I'm going."},
      {true, "Wait! Ask the forest", "manager if he'll buy", "the cabin back."},
      {false, "Yeah. That's probably", "for the best."}},
-    {{false, "Same as yesterday?"},
-     {true, "One last time.", "I've packed everything."},
-     {false, "Even the bucket?"},
-     {true, "...Hold on."}}};
+    {{false, "Do we still need", "all that food?"},
+     {true, "It's a long walk", "home. I'll cook", "for the trip."},
+     {false, "Water, three ducks,", "three deer and", "firewood?"},
+     {true, "One last time."}}};
 const std::vector<Line> meeting = {{0, "Hey there!"},
                                    {2, "Hey! How are you", "liking the cabin?"},
                                    {0, "It's the worst!"},
@@ -214,9 +226,15 @@ const std::vector<Line> meeting = {{0, "Hey there!"},
                                    {2, "Yep."},
                                    {0, "Why didn't you", "tell me sooner?"},
                                    {2, "It's in the agreement."},
-                                   {0, "...We'll see you", "tomorrow."}};
+                                   {0, "So you'll take", "the cabin back?"},
+                                   {2, "Sure. Bring me", "the keys tomorrow", "after sunset."},
+                                   {2, "I'll need the next", "morning's password", "too."},
+                                   {0, "Can't you get", "that yourself?"},
+                                   {2, "Read the agreement."},
+                                   {0, "...See you tomorrow."}};
 const std::vector<Line> evenings[totalDays] = {
-    {{true, "Fafa, what about", "tomorrow's password?"},
+    {{true, "Fafa, look!", "Those must be", "the letters."},
+     {true, "How are we going", "to get them past", "the monsters?"},
      {false, "Leave that to me!"},
      {true, "Are you sure?"},
      {false, "Of course!"},
@@ -225,18 +243,19 @@ const std::vector<Line> evenings[totalDays] = {
      {false, "Well, unless you", "want to be stuck", "in here tomorrow."},
      {true, "Take your gun."},
      {false, "I know, honey."},
-     {true, "You forgot it", "yesterday."}},
+     {true, "It's by the door.", "I put it there", "so you'd find it."}},
     {{false, "You know what", "I miss?"},
      {true, "What?"},
      {false, "Our apartment."},
      {true, "You hated", "that apartment."},
      {false, "Yeah, but the", "password for the front", "door never changed."}},
     {{true, "What did he say?"},
-     {false, "We can leave", "tomorrow!"},
-     {true, "Really? Did you ask", "why he never told us", "about the monsters?"},
-     {false, "Yeah. The guy's", "unbelievable."},
-     {true, "Unbelievable!"},
-     {false, "Exactly."}},
+     {false, "He'll take it back!", "We can leave", "tomorrow night."},
+     {true, "Oh, thank goodness!"},
+     {true, "Did he really never", "mention the monsters?"},
+     {false, "Not a word."},
+     {true, "Then I'll have a", "word with him", "myself."},
+     {false, "...I'd better go", "find those letters."}},
     {{true, "Why do you have to", "go out again?"},
      {false, "He wants tomorrow's", "password with the keys."},
      {true, "Can't he collect it", "himself?"},
@@ -245,7 +264,7 @@ const std::vector<Line> evenings[totalDays] = {
      {false, "It's in the agreement."},
      {true, "Did you even", "read that thing?"},
      {false, "I'd better get going."}}};
-constexpr Line ending[] = {{2, "All packed?"},
+constexpr Line ending[] = {{2, "Ready to head home?"},
                            {1, "Yes! And you really", "should've told us", "about the monsters!"},
                            {2, "But I..."},
                            {0, "..."},
@@ -262,8 +281,8 @@ constexpr const char *keysFound[totalDays][2] = {{"Got the key!", "Told you I wo
                                                  {"Got it. And yes,", "I took the gun."},
                                                  {"I miss our", "old key."},
                                                  {"They're getting", "awfully close."},
-                                                 {"Got it, love.", "Let's go home."}};
-constexpr int twilight = 9, indoors = 13, sunrise = 17;
+                                                 {"Got it, love.", "Let's go see him."}};
+constexpr int twilight = 12, indoors = 16, sunrise = 24;
 int lineIndex = 0;
 float lineTime = 0;
 bool Cinematic()
@@ -304,7 +323,11 @@ float Darkness()
     if (state == State::Evening)
         return lineIndex == 0 ? duskStart + (1 - duskStart) * Ease(lineTime / 2.5f) : 1;
     if (state != State::Intro)
-        return Night() ? .98f : 0.f;
+    {
+        if (DayRun() || stage == Stage::Deliver)
+            return Clamp(1.f - morningLeft / morningLimit, 0.f, 1.f);
+        return Night() ? 1.f : 0.f;
+    }
     if (lineIndex < twilight)
         return .18f;
     if (lineIndex == twilight)
@@ -1709,7 +1732,7 @@ void DrawHUD(Vector2 feet)
     {
     case Stage::Brief:
         if (near)
-            Talk(fifi, "Morning,", "sleepyhead!");
+            Talk(fifi, greetings[day - 1][0], greetings[day - 1][1]);
         Hint(near ? "E   Talk to Fifi" : "Reach Fifi to begin the day.");
         break;
     case Stage::Gather:
@@ -1718,7 +1741,7 @@ void DrawHUD(Vector2 feet)
         else if (!bag.water && AtShore(feet))
             Hint("E   Fill the bucket");
         else if (day == 4 && !bag.visited)
-            Hint("Visit the manager southwest of home before dusk.");
+            Hint("Find the manager at the far southwest edge.");
         else if (!bag.water)
             Hint("Water to the east. Stand still to follow the wind.");
         else if (bag.ducks < 3)
@@ -1747,7 +1770,8 @@ void DrawHUD(Vector2 feet)
         {
             if (near)
                 Talk(Feet(), keysFound[day - 1][0], keysFound[day - 1][1]);
-            Hint(near ? "E   Give Fifi the key" : "Return to Fifi with the password.");
+            Hint(near ? (day == totalDays ? "E   Leave with Fifi" : "E   Give Fifi the password")
+                      : "Return to Fifi with the password.");
         }
         else if (auto *l = NearbyLetter(feet))
             Hint(TextFormat("E   Pick up %c", l->value));
@@ -2016,9 +2040,19 @@ void UpdateScene(float dt)
     }
     if (state == State::Ending)
     {
-        float walk = Ease(sceneTime / 4);
-        Place(Vector2Lerp({2010, 2100}, {manager.x - 120, manager.y}, walk));
-        wifePosition = Vector2Lerp(fifi, {manager.x - 215, manager.y - 12}, walk);
+        // Cut from leaving home to approaching the office under the fade.
+        bool arriving = sceneTime >= 2.f;
+        float walk = Ease((sceneTime - (arriving ? 2.f : 0.f)) / 2.f);
+        if (arriving)
+        {
+            Place(Vector2Lerp({office.x + 105, office.y + 155}, {manager.x - 120, manager.y}, walk));
+            wifePosition = Vector2Lerp({office.x + 10, office.y + 143}, {manager.x - 215, manager.y - 12}, walk);
+        }
+        else
+        {
+            Place(Vector2Lerp({2010, 2100}, {1900, 2170}, walk));
+            wifePosition = Vector2Lerp(fifi, {1980, 2170}, walk);
+        }
         currentFrame = walk < 1 ? int(sceneTime * 8) % 2 : 0;
         if (lineIndex == 3)
             player.x += 4 * std::sin(lineTime * 23);
@@ -2182,7 +2216,7 @@ void GameLoop()
     BeginMode2D(view);
     DrawWorld();
     DrawRectangle(0, 0, worldSize, worldSize, Fade({15, 12, 66, 255}, Darkness() * .54f));
-    if (DayRun())
+    if (DayRun() || stage == Stage::Deliver || state == State::Evening)
         DrawRectangle(0, 0, worldSize, worldSize, Fade(ORANGE, .19f * std::sin(PI * Darkness())));
     DrawLights();
     if (state == State::Ending && lineIndex >= 5)
@@ -2193,9 +2227,8 @@ void GameLoop()
     if (state == State::Intro || state == State::Evening)
     {
         float dark = Darkness();
-        DrawRectangle(0, 0, worldSize, worldSize,
-                      Fade({255, 138, 54, 255},
-                           .21f * (1 - dark) * (state == State::Intro && lineIndex >= sunrise ? 0.f : 1.f)));
+        if (state == State::Intro && lineIndex < sunrise)
+            DrawRectangle(0, 0, worldSize, worldSize, Fade({255, 138, 54, 255}, .21f * (1 - dark)));
         float alpha = Ease((dark - .55f) / .45f);
         if (alpha > 0)
         {
@@ -2216,6 +2249,9 @@ void GameLoop()
     else
         DrawHUD(feet);
     EndMode2D();
+    if (state == State::Ending && sceneTime < 3.f)
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                      Fade(BLACK, Ease(1.f - std::fabs(sceneTime - 2.f))));
     EndDrawing();
 }
 
