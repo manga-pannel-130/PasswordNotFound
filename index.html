@@ -34,6 +34,7 @@ document.addEventListener('keydown',()=>{
   }
 },true);
 window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Space'].includes(e.code))e.preventDefault()});
+canvas.addEventListener('mousedown',e=>{if(e.button===0)Module.shotPending=true});
 canvas.addEventListener('click',()=>canvas.focus());
 </script>
 <script src="game.js"></script>
