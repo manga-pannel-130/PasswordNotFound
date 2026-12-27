@@ -1,12 +1,16 @@
 # Password Not Found
 
-Help FAFA and FIFI survive five days in an enchanted forest. Gather supplies before dusk and collect the letters for tomorrow's password at night.
+Help FAFA and FIFI survive three days in an enchanted forest. Gather supplies before dusk and collect the letters for tomorrow's password at night.
+
+Each morning lasts 60 seconds. Collect water and firewood every day. Hunt three ducks and three deer on Days 1 and 3. On Day 2, visit the forest manager at the southwest edge instead. Return to the clearing before dark.
 
 ## Play
 
+[Play in your browser](https://manga-pannel-130.github.io/PasswordNotFound/)
+
 The browser version is in `PasswordNotFound-itch.zip`. Extract it and run `python3 -m http.server 8000` inside the extracted folder, then open http://localhost:8000.
 
-Use WASD to move, arrow keys to aim, Space to shoot or skip dialogue, E to interact, Enter to advance dialogue and Esc to pause. Stand still for two seconds for a hint from the wind.
+Use WASD to move, arrow keys to aim, Space to shoot or skip dialogue, E to interact, Enter to advance dialogue and Esc to pause. Stand still for one second for a hint from the wind.
 
 ## Build
 

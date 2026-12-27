@@ -24,7 +24,9 @@ float speed = 200.0f;
 constexpr float worldSize = 4000;
 constexpr Vector2 cabin = {worldSize / 2, worldSize / 2};
 constexpr float safeRadius = 250;
-constexpr int totalDays = 5, maxSpirits = 6;
+constexpr int totalDays = 3, managerDay = totalDays - 1;
+constexpr int firstNightSpirits = 5, maxSpirits = firstNightSpirits + totalDays - 1;
+constexpr float spiritBulletSpeed = 180.f, spiritReload = 4.f, volleyInterval = 1.2f;
 Camera2D camera = {}, ui = {};
 Texture2D thinkLeft, thinkRight, bottom;
 float uiHalfW = 400, uiHalfH = 300;
@@ -56,7 +58,7 @@ bool Visible(Vector2 pos, float pad)
 }
 
 Texture2D house, tree, grass, wind;
-constexpr float hintDelay = 2.0f;
+constexpr float hintDelay = 1.0f;
 float idleSeconds = 0;
 
 enum class State
@@ -122,13 +124,21 @@ Stage stage = Stage::Brief;
 int selection = 0;
 constexpr float morningLimit = 60;
 float morningLeft = morningLimit, duskStart = 0;
+int huntTarget()
+{
+    return day == managerDay ? 0 : huntGoal;
+}
 struct Supplies
 {
     bool water = false, wood = false, visited = false;
     int ducks = 0, deer = 0;
+    bool huntingDone() const
+    {
+        return ducks >= huntTarget() && deer >= huntTarget();
+    }
     bool complete() const
     {
-        return water && wood && ducks >= huntGoal && deer >= huntGoal && (day != 4 || visited);
+        return water && wood && huntingDone() && (day != managerDay || visited);
     }
 } bag;
 Texture2D managerArt, officeArt, keysArt, creditsArt, vignette;
@@ -180,8 +190,6 @@ constexpr Line opening[] = {{false, "Remember how you", "always wanted to live",
                             {true, "Thank God!"}};
 constexpr const char *greetings[totalDays][2] = {
     {"Fafa, could you", "grab the bucket?"},
-    {"Morning,", "sleepyhead!"},
-    {"You know", "the drill."},
     {"Honey...", "Got a minute?"},
     {"Last morning", "here, love."}};
 const std::vector<Line> mornings[totalDays] = {
@@ -190,17 +198,14 @@ const std::vector<Line> mornings[totalDays] = {
      {true, "Could you get three", "ducks, three deer", "and some firewood?"},
      {false, "All in one trip?"},
      {true, "Unless you fancy", "walking back and", "forth all day."}},
-    {{false, "What do we need", "today, honey?"},
-     {true, "Same as yesterday."},
-     {false, "All of it?!"},
-     {true, "All of it."}},
-    {{false, "Same as yesterday?"},
-     {true, "Yep!"},
-     {false, "We should've kept", "the apartment."},
-     {true, "Oh, NOW you", "think so?"}},
-    {{false, "I know, I know.", "I'm going."},
-     {true, "Wait! Ask the forest", "manager if he'll buy", "the cabin back."},
-     {false, "Yeah. That's probably", "for the best."}},
+    {{false, "Sure, love.", "What's up?"},
+     {true, "We've got plenty", "of meat left over", "from yesterday."},
+     {false, "Oh, thank God."},
+     {true, "Just get some water", "and firewood today."},
+     {false, "Easy enough."},
+     {true, "And while you're out,", "ask the manager if", "he'll buy this place back."},
+     {false, "I knew there was", "something else."},
+     {true, "His office is at", "the southwest edge", "of the forest."}},
     {{false, "Do we still need", "all that food?"},
      {true, "It's a long walk", "home. I'll cook", "for the trip."},
      {false, "Water, three ducks,", "three deer and", "firewood?"},
@@ -211,7 +216,7 @@ const std::vector<Line> meeting = {{0, "Hey there!"},
                                    {2, "What happened?"},
                                    {0, "A new password", "every morning!"},
                                    {0, "And I have to dodge", "monsters all night", "to get the letters."},
-                                   {0, "It's been three days.", "I'm exhausted!"},
+                                   {0, "I barely slept", "last night!"},
                                    {2, "I told you about", "the monsters before", "I sold it to you."},
                                    {0, "I thought you were", "JOKING!"},
                                    {2, "You signed the", "agreement."},
@@ -239,16 +244,6 @@ const std::vector<Line> evenings[totalDays] = {
      {true, "Are you sure?"},
      {false, "Of course!"},
      {false, "...Where did I", "put my gun?"}},
-    {{true, "You're going", "out again?"},
-     {false, "Well, unless you", "want to be stuck", "in here tomorrow."},
-     {true, "Take your gun."},
-     {false, "I know, honey."},
-     {true, "It's by the door.", "I put it there", "so you'd find it."}},
-    {{false, "You know what", "I miss?"},
-     {true, "What?"},
-     {false, "Our apartment."},
-     {true, "You hated", "that apartment."},
-     {false, "Yeah, but the", "password for the front", "door never changed."}},
     {{true, "What did he say?"},
      {false, "He'll take it back!", "We can leave", "tomorrow night."},
      {true, "Oh, thank goodness!"},
@@ -278,8 +273,6 @@ constexpr Line ending[] = {{2, "Ready to head home?"},
                            {2, "..."},
                            {0, "Honey, I can explain."}};
 constexpr const char *keysFound[totalDays][2] = {{"Got the key!", "Told you I would."},
-                                                 {"Got it. And yes,", "I took the gun."},
-                                                 {"I miss our", "old key."},
                                                  {"They're getting", "awfully close."},
                                                  {"Got it, love.", "Let's go see him."}};
 constexpr int twilight = 12, indoors = 16, sunrise = 24;
@@ -397,6 +390,8 @@ std::vector<Vector2> previousGrass;
 void Populate()
 {
     wildlife.clear();
+    if (!huntTarget())
+        return;
     if (day == 1)
         previousGrass.clear();
     shoreAngle += (day == 1 ? GetRandomValue(0, 359) : GetRandomValue(37, 83)) * DEG2RAD;
@@ -471,6 +466,82 @@ void MoveWildlife(Vector2 center, float dt)
     }
 }
 
+namespace Audio
+{
+enum Cue { Fafa, Fifi, Reject, PickupBell, Fire, Water, Count };
+constexpr const char *names[] = {"fafa", "fifi", "barrier", "collect", "shot", "water"};
+Sound effects[Count]{};
+Music dayTrack{}, nightTrack{};
+bool ready = false;
+Music *active = nullptr;
+float volume = .48f;
+int spoken = -1;
+void play(Cue cue, float pitch = 1.f)
+{
+    if (!ready || !IsSoundValid(effects[cue]))
+        return;
+    SetSoundPitch(effects[cue], pitch);
+    SetSoundVolume(effects[cue], cue == Fire ? .24f : cue <= Fifi ? .46f : .65f);
+    PlaySound(effects[cue]);
+}
+void init()
+{
+    InitAudioDevice();
+    if (!IsAudioDeviceReady())
+        return;
+    ready = true;
+    for (int i=0; i<Count; ++i)
+        effects[i] = LoadSound(TextFormat("music/%s.wav", names[i]));
+    dayTrack = LoadMusicStream("music/morning.ogg");
+    nightTrack = LoadMusicStream("music/night.ogg");
+    dayTrack.looping = nightTrack.looping = true;
+}
+
+Music *score()
+{
+    if (state == State::Pause || state == State::Help) return active;
+    if (state == State::Dead) return nullptr;
+    if (state == State::Intro || state == State::Ending || state == State::Evening)
+        return Darkness() >= 1.f ? &nightTrack : &dayTrack;
+    if (state == State::Playing && (Night() || morningLeft <= 0)) return &nightTrack;
+    return &dayTrack;
+}
+
+void update(float dt)
+{
+    if (!ready) return;
+    Music *next = score();
+    if (next && !IsMusicValid(*next)) next = nullptr;
+    if (next != active)
+    {
+        if (active) StopMusicStream(*active);
+        active = next;
+        if (active)
+        {
+            SetMusicVolume(*active, volume);
+            PlayMusicStream(*active);
+        }
+    }
+    if (active)
+    {
+        float gain = state == State::Pause || state == State::Help ? .13f : Cinematic() ? .29f : .48f;
+        if (active == &dayTrack && DayRun())
+            gain *= Ease(morningLeft / .7f);
+        volume += (gain - volume) * std::min(1.f, 9.f * dt);
+        SetMusicVolume(*active, volume);
+        UpdateMusicStream(*active);
+    }
+    if (!Cinematic()) spoken = -1;
+}
+void close()
+{
+    if (!ready) return;
+    for (auto s : effects) if (IsSoundValid(s)) UnloadSound(s);
+    for (auto m : {dayTrack,nightTrack}) if (IsMusicValid(m)) UnloadMusicStream(m);
+    CloseAudioDevice();
+}
+}
+
 struct Pickup
 {
     Vector2 origin;
@@ -482,6 +553,7 @@ Pickup pickup = {{}, flightTime};
 void Gather(Vector2 origin)
 {
     pickup = {origin, 0};
+    Audio::play(Audio::PickupBell);
 }
 
 void DrawPickup(Vector2 target)
@@ -822,11 +894,11 @@ Vector2 Guide(Vector2 feet)
     {
         if (!bag.water)
             return pond;
-        if (bag.ducks == huntGoal && bag.deer == huntGoal)
+        if (bag.huntingDone())
         {
             if (!bag.wood)
                 return NearbyWood(feet);
-            if (day == 4 && !bag.visited)
+            if (day == managerDay && !bag.visited)
                 return manager;
             return cabin;
         }
@@ -852,7 +924,7 @@ Vector2 Guide(Vector2 feet)
 }
 void DrawWind(Vector2 face)
 {
-    if (idleSeconds <= hintDelay)
+    if (idleSeconds < hintDelay)
         return;
 
     Vector2 home = Vector2Normalize(Vector2Subtract(Guide(Feet()), face));
@@ -1027,11 +1099,7 @@ void Scatter()
         {"OAK", "FOX", "OWL", "ELM", "ASH", "BEE", "LOG", "SUN", "FOG", "DEN", "BAT", "SKY"},
         {"PINE", "MOON", "DEER", "DUCK", "FIRE", "LAKE", "MOSS", "WOLF", "BARK", "FROG", "LEAF", "NEST"},
         {"CABIN", "RIVER", "NIGHT", "ACORN", "TRAIL", "MAPLE", "RAVEN", "GRASS", "CEDAR", "FLAME", "STONE",
-         "CREEK"},
-        {"FOREST", "SPIRIT", "CANDLE", "SHADOW", "WILLOW", "RABBIT", "MEADOW", "STREAM", "BREEZE", "FLOWER",
-         "BEETLE", "HOLLOW"},
-        {"LANTERN", "THICKET", "SPARROW", "CRICKET", "FIREFLY", "BOULDER", "SUNRISE", "MOONLIT", "HARVEST",
-         "SHELTER", "BLOSSOM", "WHISPER"}};
+         "CREEK"}};
     const auto &choices = words[day - 1];
     password = choices[GetRandomValue(0, int(std::size(choices)) - 1)];
     progress.assign(password.size(), '_');
@@ -1147,9 +1215,11 @@ void Collect(Letter &letter)
         if (password[i] == letter.value && progress[i] == '_')
         {
             progress[i] = letter.value;
+            Audio::play(Audio::PickupBell, 1.05f + .05f*i);
             return;
         }
     remaining = std::max(0.f, remaining - wrongCost);
+    Audio::play(Audio::Reject, 1.25f);
     penalty = 1.5f;
     if (remaining <= 0)
     {
@@ -1208,7 +1278,7 @@ enum class Role
     Roam,
     Intercept
 };
-constexpr Role roles[] = {Role::Chase, Role::Lead, Role::Trail, Role::Guard, Role::Roam, Role::Intercept};
+constexpr Role roles[] = {Role::Chase, Role::Lead, Role::Trail, Role::Guard, Role::Roam, Role::Intercept, Role::Trail};
 static_assert(std::size(roles) == maxSpirits);
 Vector2 heading = {1, 0};
 float nightClock = 0, volleyDelay = 0;
@@ -1319,9 +1389,9 @@ void UpdateSpirits(Vector2 center, float dt)
             Vector2Distance(e.pos, center) > shotRange || !Visible(e.pos, 0))
             continue;
         Vector2 toward = Vector2Normalize(Vector2Subtract(center, e.pos));
-        shots.push_back({e.pos, Vector2Scale(toward, 145), true});
-        e.reload = 5.f;
-        volleyDelay = 1.5f;
+        shots.push_back({e.pos, Vector2Scale(toward, spiritBulletSpeed), true});
+        e.reload = spiritReload;
+        volleyDelay = volleyInterval;
     }
     awakened = true;
 }
@@ -1538,7 +1608,7 @@ void TimerDigit(int value, float x, Color color)
 void QuestBoard()
 {
     DrawTexturePro(board, {0, 0, float(board.width), float(board.height)}, {10, 8, 236, 146}, {}, 0, WHITE);
-    const char *numbers[] = {"One", "Two", "Three", "Four", "Five"};
+    const char *numbers[] = {"One", "Two", "Three"};
     TextAt(Night() ? "Night" : "Day", 171, 47, 16, 57, BLACK);
     if (Night())
         TextAt("Tomorrow's key", 124, 105, 19, 181, BLACK);
@@ -1546,11 +1616,14 @@ void QuestBoard()
     {
         TextAt(bag.water ? "Water   OK" : "Water", 73, 94, 15, 81, bag.water ? DARKGREEN : BLACK);
         TextAt(bag.wood ? "Wood   OK" : "Wood", 170, 94, 15, 80, bag.wood ? DARKGREEN : BLACK);
-        for (int i = 0; i < 2; i++)
+        if (day == managerDay)
+            TextAt(bag.visited ? "Manager   OK" : "Visit manager", 124, 117, 15, 172,
+                   bag.visited ? DARKGREEN : BLACK);
+        else for (int i = 0; i < 2; i++)
         {
             float x = 63 + i * 92;
             TextAt(i ? "Deer" : "Duck", x, 117, 14, 40, BLACK);
-            for (int n = 0; n < 3; n++)
+            for (int n = 0; n < huntGoal; n++)
             {
                 DrawCircle(x + 26 + n * 11, 117, 5, DARKBROWN);
                 DrawCircle(x + 26 + n * 11, 117, 3, n < (i ? bag.deer : bag.ducks) ? GOLD : WHITE);
@@ -1639,6 +1712,14 @@ void DrawScene()
                         : state == State::ManagerChat ? meeting[lineIndex]
                         : state == State::Ending      ? ending[lineIndex]
                                                       : evenings[day - 1][lineIndex];
+        int speech = int(state)*100 + lineIndex;
+        if (Audio::spoken != speech)
+        {
+            Audio::spoken = speech;
+            if (std::string(l.a) != "...")
+                Audio::play(l.fifi == 1 ? Audio::Fifi : Audio::Fafa,
+                            (l.fifi == 2 ? .76f : .96f) + .04f * (lineIndex % 4));
+        }
         Vector2 head = l.fifi == 2 ? manager : l.fifi == 1 ? wifePosition : Feet();
         head.y -= 70;
         Vector2 anchor = GetScreenToWorld2D(GetWorldToScreen2D(head, camera), ui);
@@ -1700,7 +1781,7 @@ void DrawHUD(Vector2 feet)
         if (sceneTime > 1.6f)
         {
             DrawArt(creditsArt, {400, 376}, 196, goldInk);
-            Caption("Five days survived", 415, 25, WHITE);
+            Caption("Three days survived", 415, 25, WHITE);
             Hint("Enter  Main menu");
         }
         return;
@@ -1721,7 +1802,7 @@ void DrawHUD(Vector2 feet)
             if (progress[i] != '_')
                 DrawLineEx({x - 10, 94}, {x + 10, 94}, 2, DARKGREEN);
         }
-    if (rejection > 0)
+    if (rejection > 0 && !(Night() && progress == password))
     {
         Veil(.48f);
         DrawArt(pnf, {400, 376}, 152, coral);
@@ -1736,20 +1817,22 @@ void DrawHUD(Vector2 feet)
         Hint(near ? "E   Talk to Fifi" : "Reach Fifi to begin the day.");
         break;
     case Stage::Gather:
-        if (day == 4 && !bag.visited && Vector2Distance(feet, manager) < 100)
+        if (day == managerDay && !bag.visited && Vector2Distance(feet, manager) < 100)
             Hint("E   Talk to the forest manager");
         else if (!bag.water && AtShore(feet))
             Hint("E   Fill the bucket");
-        else if (day == 4 && !bag.visited)
-            Hint("Find the manager at the far southwest edge.");
         else if (!bag.water)
-            Hint("Water to the east. Stand still to follow the wind.");
-        else if (bag.ducks < 3)
+            Hint("Water to the east. Stand still for one second.");
+        else if (bag.ducks < huntTarget())
             Hint("Hunt three ducks near the pond.");
-        else if (bag.deer < 3)
+        else if (bag.deer < huntTarget())
             Hint("Look west for deer. Stand still for directions.");
-        else
+        else if (!bag.wood)
             Hint("Hit the same trunk three times.");
+        else if (day == managerDay && !bag.visited)
+            Hint("Find the manager at the far southwest edge.");
+        else
+            Hint("Head back to Fifi.");
         break;
     case Stage::Return:
         Hint("Get back inside the clearing before dark!");
@@ -1776,7 +1859,7 @@ void DrawHUD(Vector2 feet)
         else if (auto *l = NearbyLetter(feet))
             Hint(TextFormat("E   Pick up %c", l->value));
         else
-            Hint("Stand still and the wind points to the next letter.");
+            Hint("Stop for one second to get a hint from the wind.");
         break;
     }
 }
@@ -1839,25 +1922,28 @@ void DrawMenu()
     Veil(.48f);
     if (state == State::Help)
     {
-        DrawRectangleRounded({72, 58, 656, 484}, .1, 8, panel);
-        Caption("Forest guide", 94, 36, goldInk);
-        const char *lines[] = {"WASD   Walk      Arrows   Aim      Space   Fire",
-                               "E   Accept quests, collect letters and deliver supplies",
-                               "Gather supplies and get home in sixty seconds.",
-                               "Stand still for two seconds to follow the wind.",
-                               "Hunt three ducks and three deer. Hit one trunk three times.",
-                               "Two minutes at night. Wrong letters cost fifteen seconds.",
-                               "Esc   Pause or resume      R   Restart after death"};
-        for (int i = 0; i < 7; ++i)
-            Caption(lines[i], 165 + 41 * i, 20);
-        Caption("Enter   Back", 480, 20, goldInk);
+        DrawRectangleRounded({64, 75, 672, 450}, .12f, 16, panel);
+        const char *controls[] = {"WASD", "Up, Down, Left, Right", "E", "R", "Esc"};
+        const char *actions[] = {"Movement", "Aim", "Pickup", "Restart", "Pause"};
+        for (int i = 0; i < 5; ++i)
+        {
+            float y = 144.f + 78 * i;
+            TextAt(controls[i], 247, y, 27, 300, goldInk);
+            DrawLineEx({417,y}, {464,y}, 3, goldInk);
+            DrawLineEx({452,y-9}, {465,y}, 3, goldInk);
+            DrawLineEx({452,y+9}, {465,y}, 3, goldInk);
+            TextAt(actions[i], 589, y, 27, 205, RAYWHITE);
+        }
         return;
     }
     bool pause = state == State::Pause;
     if (pause)
         Caption("Paused", 120, 48, goldInk);
     else
-        DrawArt(pnf, {400, 217}, 180, goldInk);
+    {
+        DrawArt(pnf, {400, 220}, 180, {49, 25, 15, 255});
+        DrawArt(pnf, {400, 217}, 180, {226, 166, 103, 255});
+    }
     const char *options[] = {pause ? "Resume" : "Play", "Tutorial", pause ? "Restart story" : "Quit",
                              "Main menu"};
     int limit = pause ? 4 : 3;
@@ -1867,10 +1953,19 @@ void DrawMenu()
 #endif
     for (int i = 0; i < limit; ++i)
     {
-        int y = 248 + 56 * i;
+        float y = (pause ? 218.f : 285.f) + 78 * i;
         bool focus = i == selection;
-        DrawRectangleRounded({270, float(y), 260, 46}, .45, 8, focus ? goldInk : panel);
-        Caption(options[i], y + 12, 22, focus ? panel : WHITE);
+        float w = focus ? 284.f : 252.f, h = focus ? 78.f : 70.f;
+        DrawTexturePro(dayBox, {0, 0, float(dayBox.width), float(dayBox.height)},
+                       {400 - w/2, y - h/2, w, h}, {}, 0, focus ? WHITE : Color{186, 184, 179, 255});
+        TextAt(options[i], 400, y - 2, focus ? 26 : 23, w * .77f, {48, 30, 20, 255});
+        if (focus)
+            for (float side : {-1.f, 1.f})
+            {
+                Vector2 tip = {400 + side * 151, y};
+                DrawLineEx({tip.x + side * 12, y - 10}, tip, 4, goldInk);
+                DrawLineEx({tip.x + side * 12, y + 10}, tip, 4, goldInk);
+            }
     }
     Caption("Arrows     Select      Enter     Confirm", 532, 20);
 }
@@ -1889,7 +1984,7 @@ void StartNight()
     stage = Stage::Letters;
     wildlife.clear();
     shots.clear();
-    spirits.assign(std::min(day + 1, maxSpirits), Spirit{});
+    spirits.assign(firstNightSpirits + day - 1, Spirit{});
     heading = {1, 0};
     nightClock = volleyDelay = 0;
     awakened = false;
@@ -1903,9 +1998,19 @@ void QuestStep(Vector2 oldFeet, bool interact)
     Vector2 feet = Feet();
     bool inside = Vector2Distance(feet, cabin) <= safeRadius;
     bool wasInside = Vector2Distance(oldFeet, cabin) <= safeRadius;
-    if (inside != wasInside && todayKey != gateKey)
+    if (Night() && inside && !wasInside && progress != password)
     {
         Place(oldFeet);
+        Vector2 outward = Vector2Normalize(Vector2Subtract(oldFeet, cabin));
+        MovePlayer(Vector2Scale(outward, 52), fafaFrames[0].width * scale, fafaFrames[0].height * scale);
+        Audio::play(Audio::Reject);
+        rejection = 1.1f;
+        return;
+    }
+    if (!Night() && inside != wasInside && todayKey != gateKey)
+    {
+        Place(oldFeet);
+        Audio::play(Audio::Reject);
         rejection = 1.1f;
         return;
     }
@@ -1930,7 +2035,7 @@ void QuestStep(Vector2 oldFeet, bool interact)
     }
     else if (stage == Stage::Gather)
     {
-        if (day == 4 && !bag.visited && Vector2Distance(feet, manager) < 100)
+        if (day == managerDay && !bag.visited && Vector2Distance(feet, manager) < 100)
         {
             state = State::ManagerChat;
             lineIndex = 0;
@@ -1939,7 +2044,10 @@ void QuestStep(Vector2 oldFeet, bool interact)
             Place({manager.x - 128, manager.y});
         }
         else if (!bag.water && AtShore(feet))
+        {
             bag.water = true;
+            Audio::play(Audio::Water);
+        }
     }
     else if (stage == Stage::Deliver && near)
     {
@@ -2099,6 +2207,8 @@ void GameLoop()
     bool wasScene = Cinematic();
     if (wasScene)
         UpdateScene(dt);
+    else if ((state == State::Dead || state == State::Playing || state == State::Pause) && IsKeyPressed(KEY_R))
+        StartStory();
     else if (state == State::Menu || state == State::Pause || state == State::Help)
         MenuInput();
     else if (state == State::Playing && IsKeyPressed(KEY_ESCAPE))
@@ -2106,8 +2216,6 @@ void GameLoop()
         state = State::Pause;
         selection = 0;
     }
-    else if (state == State::Dead && IsKeyPressed(KEY_R))
-        StartStory();
     else if ((state == State::Dead && IsKeyPressed(KEY_ESCAPE)) ||
              (state == State::Won && IsKeyPressed(KEY_ENTER)))
     {
@@ -2195,6 +2303,7 @@ void GameLoop()
             !BlockedShot(center, center) && (Night() || (stage != Stage::Brief && stage != Stage::Deliver)))
         {
             shots.push_back({center, Vector2Scale(aim, 560), false});
+            Audio::play(Audio::Fire);
             reload = 0.24f;
         }
         pickup.age += dt;
@@ -2206,6 +2315,7 @@ void GameLoop()
             thoughtTime = 1.7f;
     }
 
+    Audio::update(dt);
     Camera2D view = camera;
     if (state == State::Playing && rejection > .85f)
     {
@@ -2280,6 +2390,7 @@ int main()
     ResetQuest();
     state = State::Menu;
     SetExitKey(KEY_NULL);
+    Audio::init();
 
 #ifdef __EMSCRIPTEN__
     emscripten_set_main_loop(GameLoop, 0, 1);
@@ -2289,6 +2400,7 @@ int main()
     while (!quitGame && !WindowShouldClose())
         GameLoop();
 
+    Audio::close();
     for (auto t : {managerArt, officeArt, keysArt, creditsArt, vignette})
         UnloadTexture(t);
     UnloadTexture(windowArt);
